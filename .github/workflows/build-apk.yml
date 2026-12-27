@@ -1,1 +1,29 @@
-
+{
+  "name": "Build Android APK",
+  "on": ["push", "workflow_dispatch"],
+  "permissions": { "contents": "write" },
+  "jobs": {
+    "build": {
+      "runs-on": "ubuntu-latest",
+      "steps": [
+        { "uses": "actions/checkout@v7" },
+        { "uses": "actions/setup-node@v7", "with": { "node-version": "22" } },
+        { "uses": "actions/setup-java@v6", "with": { "distribution": "temurin", "java-version": "21" } },
+        { "uses": "android-actions/setup-android@v4" },
+        { "run": "mkdir -p www && cp index.html www/" },
+        { "run": "npm install && npx cap add android && npx cap sync android" },
+        { "run": "node -e \"var f='android/app/src/main/AndroidManifest.xml',s=require('fs').readFileSync(f,'utf8'),q=String.fromCharCode(34);if(!s.includes('CAMERA'))require('fs').writeFileSync(f,s.replace('<application','<uses-permission android:name='+q+'android.permission.CAMERA'+q+' /><application'))\"" },
+        { "run": "cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon" },
+        { "run": "cp android/app/build/outputs/apk/debug/app-debug.apk akilli-mutfak.apk" },
+        {
+          "uses": "softprops/action-gh-release@v3",
+          "with": {
+            "tag_name": "v1.0.${{ github.run_number }}",
+            "name": "Akilli Mutfak v1.0.${{ github.run_number }}",
+            "files": "akilli-mutfak.apk"
+          }
+        }
+      ]
+    }
+  }
+}
