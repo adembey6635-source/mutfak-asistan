@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#16a34a" />
+  <title>Akıllı Mutfak</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <script src="https://unpkg.com/html5-qrcode@2.3.9/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --primary: #16a34a;
+      --primary-dark: #15803d;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --warn: #d97706;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+    }
+    header {
+      background: linear-gradient(135deg, #16a34a, #0d9488);
+      color: #fff;
+      padding: 16px 16px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    }
+    header h1 { margin: 0; font-size: 1.2rem; display: flex; align-items: center; gap: 8px; }
+    header p { margin: 4px 0 0; font-size: 0.8rem; opacity: 0.92; }
+    .container { padding: 14px; max-width: 600px; margin: 0 auto; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+      border: 1px solid var(--border);
+    }
+    .recipe-card { padding: 0; overflow: hidden; }
+    .recipe-img-wrap { position: relative; width: 100%; height: 185px; background: #e2e8f0; }
+    .recipe-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .recipe-overlay-badge {
+      position: absolute; top: 10px; right: 10px;
+      background: rgba(15, 23, 42, 0.78); color: #fff;
+      padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;
+      backdrop-filter: blur(4px);
+    }
+    .recipe-time-badge {
+      position: absolute; bottom: 10px; left: 10px;
+      background: rgba(255, 255, 255, 0.92); color: #0f172a;
+      padding: 4px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 700;
+    }
+    .recipe-body { padding: 14px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: none; border-radius: 10px; padding: 11px 14px;
+      font-size: 0.92rem; font-weight: 600; cursor: pointer; width: 100%;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:active { background: var(--primary-dark); }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+    .btn-sm { padding: 7px 11px; font-size: 0.82rem; width: auto; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+      border-radius: 10px; font-size: 0.95rem; background: #fff; font-family: inherit;
+    }
+    label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin: 8px 0 4px; }
+    #reader { width: 100%; border-radius: 12px; overflow: hidden; background: #000; margin-top: 10px; display: none; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-warn { background: #fef3c7; color: #92400e; }
+    .badge-danger { background: #fee2e2; color: #991b1b; }
+    .badge-info { background: #e0f2fe; color: #075985; }
+    .nutri-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; text-align: center; }
+    .nutri-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 8px 4px; }
+    .nutri-box b { display: block; font-size: 0.9rem; }
+    .nutri-box span { font-size: 0.72rem; color: var(--muted); }
+    .alert-box { padding: 10px 12px; border-radius: 10px; font-size: 0.85rem; margin-top: 8px; }
+    .alert-danger { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .alert-warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+    .alert-ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+    .product-head { display: flex; gap: 12px; align-items: center; }
+    .product-head img, .thumb-img {
+      width: 64px; height: 64px; object-fit: cover;
+      border-radius: 10px; background: #f8fafc; border: 1px solid var(--border); flex-shrink: 0;
+    }
+    .thumb-sm { width: 46px; height: 46px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0; background: #f8fafc; }
+    .list-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--border); gap: 10px;
+    }
+    .list-item:last-child { border-bottom: none; }
+    nav.bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #ffffff;
+      border-top: 1px solid var(--border); display: flex; justify-content: space-around;
+      padding: 6px 4px 10px; z-index: 30;
+    }
+    nav.bottom-nav button {
+      background: none; border: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center;
+      gap: 2px; font-size: 0.72rem; font-weight: 600; cursor: pointer; padding: 4px 8px; flex: 1;
+    }
+    nav.bottom-nav button.active { color: var(--primary); }
+    nav.bottom-nav button span.ico { font-size: 1.25rem; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .chip { background: #f1f5f9; border: 1px solid var(--border); padding: 5px 10px; border-radius: 999px; font-size: 0.78rem; cursor: pointer; }
+    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .muted { color: var(--muted); font-size: 0.84rem; }
+    .switch-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .switch-row input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--primary); }
+    .hidden { display: none !important; }
+    .steps-text { margin: 10px 0 0; line-height: 1.5; color: #334155; font-size: 0.88rem; white-space: pre-line; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🍽️ Akıllı Mutfak</h1>
+  <p>QR & Barkod İçerik Bulucu • Kiler Takibi • Resimli Tarifler</p>
+</header>
+
+<div class="container">
+  <section id="page-scan" class="page active">
+    <div class="card">
+      <div class="row">
+        <button id="btnStartScan" class="btn btn-primary" onclick="startScanner()">📷 Kamerayı Aç ve Tara</button>
+        <button id="btnStopScan" class="btn btn-danger hidden" onclick="stopScanner()">✖ Kamerayı Kapat</button>
+      </div>
+      <div id="reader"></div>
+
+      <div class="row" style="margin-top:10px;">
+        <label class="btn btn-secondary" style="margin:0; cursor:pointer;">
+          🖼️ Fotoğraftan QR/Barkod Tara
+          <input type="file" id="qrFileInput" accept="image/*" class="hidden" onchange="scanFromFile(event)" />
+        </label>
+      </div>
+
+      <label>Veya Barkod Numarasını Elle Yaz</label>
+      <div class="row">
+        <input id="manualBarcode" type="text" inputmode="numeric" placeholder="Örn: 3017620422003" />
+        <button class="btn btn-primary btn-sm" onclick="handleCode(document.getElementById('manualBarcode').value)">Ara</button>
+      </div>
+      <div class="chips" style="margin-top:8px;">
+        <span class="muted" style="align-self:center;">Deneme:</span>
+        <button class="chip" onclick="handleCode('3017620422003')">Nutella</button>
+        <button class="chip" onclick="handleCode('5449000000996')">Coca-Cola</button>
+        <button class="chip" onclick="handleCode('8000500310427')">Kinder</button>
+      </div>
+    </div>
+
+    <div id="scanStatus" class="card hidden"></div>
+    <div id="scanResult" class="hidden"></div>
+
+    <div class="card">
+      <h3 style="margin:0 0 8px; font-size:1rem;">🕒 Son Tarananlar</h3>
+      <div id="historyList" class="muted">Henüz ürün taranmadı.</div>
+    </div>
+  </section>
+
+  <section id="page-pantry" class="page">
+    <div class="card">
+      <h3 style="margin:0 0 8px; font-size:1rem;">➕ Mutfağa Elle Malzeme Ekle</h3>
+      <div class="row">
+        <input id="pantryName" type="text" placeholder="Malzeme adı (ör: Domates, Süt)" />
+        <input id="pantryQty" type="text" placeholder="Miktar" style="max-width:95px;" />
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <div style="flex:1;">
+          <label style="margin-top:0;">Son Kullanma Tarihi (İsteğe bağlı)</label>
+          <input id="pantryExpiry" type="date" />
+        </div>
+        <label class="btn btn-secondary btn-sm" style="margin-top:20px; height:42px; cursor:pointer;">
+          📷 Fotoğraf
+          <input type="file" id="pantryPhotoInput" accept="image/*" class="hidden" onchange="previewPantryPhoto(event)" />
+        </label>
+        <button class="btn btn-primary btn-sm" style="margin-top:20px; height:42px;" onclick="addManualPantry()">Ekle</button>
+      </div>
+      <div id="pantryPhotoStatus" class="muted hidden" style="margin-top:6px;">✅ Fotoğraf eklendi</div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <h3 style="margin:0; font-size:1rem;">🥫 Mutfağımdaki Ürünler</h3>
+        <span id="pantryCount" class="badge badge-info">0 ürün</span>
+      </div>
+      <input id="pantrySearch" type="text" placeholder="Mutfağında ara..." oninput="renderPantry()" />
+      <div class="chips" id="pantryFilters">
+        <button class="chip active" onclick="setPantryFilter('all', this)">Tümü</button>
+        <button class="chip" onclick="setPantryFilter('soon', this)">SKT Yaklaşanlar</button>
+        <button class="chip" onclick="setPantryFilter('expired', this)">Tarihi Geçenler</button>
+      </div>
+      <div id="pantryList" style="margin-top:10px;"></div>
+    </div>
+  </section>
+
+  <section id="page-recipes" class="page">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <h3 style="margin:0; font-size:1rem;">🍳 Resimli Yemek Tarifleri</h3>
+          <span class="muted">Mutfağındaki malzemelerle uyumu otomatik gösterir</span>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="toggleAddRecipe()">+ Tarif Ekle</button>
+      </div>
+      <div id="addRecipeBox" class="hidden" style="margin-top:12px; border-top:1px solid var(--border); padding-top:10px;">
+        <label>Tarif Adı</label>
+        <input id="recTitle" type="text" placeholder="Örn: Fırında Makarna" />
+        <label>Süre (İsteğe bağlı)</label>
+        <input id="recTime" type="text" placeholder="Örn: 30 dk" />
+        <label>Malzemeler (virgülle ayır)</label>
+        <input id="recIngs" type="text" placeholder="makarna, süt, kaşar, tereyağı" />
+        <label>Yapılışı</label>
+        <textarea id="recSteps" rows="3" placeholder="Adım adım hazırlanışı..."></textarea>
+        <label>Yemek Fotoğrafı (Galeriden seç veya çek)</label>
+        <input type="file" id="recPhotoInput" accept="image/*" onchange="previewRecipePhoto(event)" />
+        <div id="recPhotoPreviewWrap" class="hidden" style="margin-top:8px;">
+          <img id="recPhotoPreview" style="width:100%; height:140px; object-fit:cover; border-radius:10px;" />
+        </div>
+        <button class="btn btn-primary" style="margin-top:10px;" onclick="saveNewRecipe()">Tarifi Kaydet</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 6px; font-size:0.98rem;">🌐 İnternetten Yeni Resimli Tarif Keşfet</h3>
+      <div class="row">
+        <input id="onlineRecipeQuery" type="text" placeholder="İngilizce yemek adı (ör: kebab, pasta, soup)" />
+        <button class="btn btn-primary btn-sm" onclick="searchOnlineRecipes()">Bul</button>
+      </div>
+      <div class="chips" style="margin-top:8px;">
+        <button class="chip" onclick="fetchTurkishOnline()">🇹🇷 Türk Mutfağı</button>
+        <button class="chip" onclick="searchOnlineByQuery('chicken')">🍗 Tavuk</button>
+        <button class="chip" onclick="searchOnlineByQuery('pasta')">🍝 Makarna</button>
+        <button class="chip" onclick="searchOnlineByQuery('cake')">🍰 Tatlı</button>
+      </div>
+      <div id="onlineRecipeResults" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="card">
+      <input id="recipeSearch" type="text" placeholder="Kayıtlı tarif veya malzeme ara..." oninput="renderRecipes()" />
+      <div class="chips" style="margin-top:8px;">
+        <button id="btnOnlyMatch" class="chip" onclick="toggleMatchSort(this)">✨ En Uygunları Üste Al</button>
+      </div>
+    </div>
+    <div id="recipeList"></div>
+  </section>
+
+  <section id="page-settings" class="page">
+    <div class="card">
+      <h3 style="margin:0 0 8px; font-size:1rem;">⚙️ İçerik & Hassasiyet Uyarıları</h3>
+      <div class="switch-row">
+        <div>
+          <b>Hassas / Helal Bileşen Uyarısı</b>
+          <div class="muted">Domuz, jelatin, alkol, karmin (E120), E471 uyarısı</div>
+        </div>
+        <input type="checkbox" id="optHalal" onchange="saveSettings()" />
+      </div>
+      <div class="switch-row">
+        <div>
+          <b>Alerjen Vurgulama</b>
+          <div class="muted">Gluten, süt, fındık, soya, yumurta uyarıları</div>
+        </div>
+        <input type="checkbox" id="optAllergen" onchange="saveSettings()" />
+      </div>
+      <div class="switch-row" style="border-bottom:none;">
+        <div>
+          <b>Yüksek Şeker / Katkı Uyarısı</b>
+          <div class="muted">100g'da 15g üstü şeker ve E-kodlarını vurgular</div>
+        </div>
+        <input type="checkbox" id="optHealth" onchange="saveSettings()" />
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 8px; font-size:1rem;">💾 Veri Yönetimi</h3>
+      <p class="muted">Tüm mutfak listesi ve tarifler telefonunun hafızasında güvenle saklanır.</p>
+      <button class="btn btn-danger" onclick="clearAllData()">Tüm Kayıtları Sıfırla</button>
+    </div>
+  </section>
+</div>
+
+<nav class="bottom-nav">
+  <button class="active" onclick="switchTab('scan', this)"><span class="ico">📷</span>Tara</button>
+  <button onclick="switchTab('pantry', this)"><span class="ico">🥫</span>Mutfağım</button>
+  <button onclick="switchTab('recipes', this)"><span class="ico">🍳</span>Tarifler</button>
+  <button onclick="switchTab('settings', this)"><span class="ico">⚙️</span>Ayarlar</button>
+</nav>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  const DEFAULT_RECIPES = [
+    {
+      id: 'r1',
+      title: 'Kırmızı Mercimek Çorbası',
+      time: '25 dk',
+      image: 'https://www.themealdb.com/images/media/meals/58oia61564916529.jpg',
+      ingredients: ['mercimek', 'soğan', 'havuç', 'salça', 'zeytinyağı', 'kimyon', 'tuz'],
+      steps: '1. Soğan ve doğranmış havucu zeytinyağında 3-4 dakika soteleyin.\n2. Salça ve kimyonu ekleyip kokusu çıkana kadar karıştırın.\n3. Yıkanmış kırmızı mercimek ve sıcak suyu ekleyip 20 dakika pişirin.\n4. Blenderdan geçirip limon ile sıcak servis edin.'
+    },
+    {
+      id: 'r2',
+      title: 'Menemen / Şakşuka',
+      time: '15 dk',
+      image: 'https://www.themealdb.com/images/media/meals/30s7vf1763741844.jpg',
+      ingredients: ['yumurta', 'domates', 'biber', 'zeytinyağı', 'tuz', 'peynir'],
+      steps: '1. Doğranmış biberleri zeytinyağında yumuşayana kadar kavurun.\n2. Kabukları soyulmuş doğranmış domatesleri ekleyip suyunu çekene kadar pişirin.\n3. Yumurtaları kırıp isteğe göre beyaz peynir ilave ederek hafifçe karıştırın.'
+    },
+    {
+      id: 'r3',
+      title: 'Ev Usulü Adana Kebap',
+      time: '30 dk',
+      image: 'https://www.themealdb.com/images/media/meals/04axct1763793018.jpg',
+      ingredients: ['kıyma', 'kapya biber', 'pul biber', 'sarımsak', 'tuz', 'lavaş'],
+      steps: '1. İnce çekilmiş kapya biberin suyunu sıkıp kıyma, pul biber ve tuzla iyice yoğurun.\n2. En az 30 dakika buzdolabında dinlendirin.\n3. Şişlere veya ızgara tavasına yassı şekilde dizip yüksek ateşte çevirerek pişirin.'
+    },
+    {
+      id: 'r4',
+      title: 'Çıtır Peynirli Börek',
+      time: '25 dk',
+      image: 'https://www.themealdb.com/images/media/meals/oal8x31764119345.jpg',
+      ingredients: ['yufka', 'peynir', 'yumurta', 'maydanoz', 'tereyağı', 'süt'],
+      steps: '1. Peynir, ince kıyılmış maydanoz ve yumurtayı bir kasede karıştırın.\n2. Yufkaları üçgen kesip eritilmiş tereyağı ve süt karışımı sürün.\n3. Harcı koyup rulo sarın ve kızgın yağda ya da 190°C fırında altın sarısı olana kadar pişirin.'
+    },
+    {
+      id: 'r5',
+      title: 'Fırında Çıtır Lahmacun',
+      time: '40 dk',
+      image: 'https://www.themealdb.com/images/media/meals/tqd3ac1763786065.jpg',
+      ingredients: ['un', 'kıyma', 'domates', 'biber', 'soğan', 'maydanoz', 'salça'],
+      steps: '1. Un, su ve tuzla yumuşak bir hamur yoğurup bezeler yapın.\n2. Domates, biber, soğan, maydanoz ve salçayı rondodan geçirip kıymayla karıştırın.\n3. İnce açılmış hamurların üzerine harcı yayıp önceden ısıtılmış 240°C fırında 10-12 dakika pişirin.'
+    },
+    {
+      id: 'r6',
+      title: 'Şehriyeli Tereyağlı Pilav',
+      time: '20 dk',
+      image: 'https://www.themealdb.com/images/media/meals/xw1ruy1763786501.jpg',
+      ingredients: ['pirinç', 'şehriye', 'tereyağı', 'zeytinyağı', 'tuz'],
+      steps: '1. Pirinci ılık tuzlu suda 15 dakika bekletip nişastası gidene kadar yıkayın.\n2. Tereyağında şehriyeleri rengi dönene kadar kavurun.\n3. Pirinci ekleyip 2 dakika çevirin, 1.5 kat sıcak su ve tuz ekleyip kısık ateşte demlendirin.'
+    },
+    {
+      id: 'r7',
+      title: 'Naneli Serin Cacık',
+      time: '5 dk',
+      image: 'https://www.themealdb.com/images/media/meals/16zbeu1763789342.jpg',
+      ingredients: ['yoğurt', 'salatalık', 'sarımsak', 'nane', 'zeytinyağı', 'tuz'],
+      steps: '1. Salatalıkları küçük küpler halinde doğrayın veya rendeleyin.\n2. Yoğurdu ezilmiş sarımsak ve tuzla pürüzsüz olana kadar çırpıp soğuk suyla açın.\n3. Salatalıkları ekleyip üzerine kuru nane ve zeytinyağı gezdirin.'
+    },
+    {
+      id: 'r8',
+      title: 'Şifalı Tavuk Çorbası',
+      time: '35 dk',
+      image: 'https://www.themealdb.com/images/media/meals/lx1kkj1593349302.jpg',
+      ingredients: ['tavuk', 'havuç', 'patates', 'şehriye', 'sarımsak', 'limon', 'tuz'],
+      steps: '1. Tavuğu soğan ve havuçla haşlayıp suyunu süzün, etleri didikleyin.\n2. Tavuk suyunu kaynatıp şehriyeleri ve didiklenmiş tavukları ekleyin.\n3. Yumuşayınca limon suyu ve karabiberle servis edin.'
+    },
+    {
+      id: 'r9',
+      title: 'Kremalı Tavuklu Makarna',
+      time: '25 dk',
+      image: 'https://www.themealdb.com/images/media/meals/qrqywr1503066605.jpg',
+      ingredients: ['makarna', 'tavuk', 'krema', 'kaşar', 'sarımsak', 'biber'],
+      steps: '1. Küp doğranmış tavukları sarımsak ve biberle tavada soteleyin.\n2. Krema ve haşlanmış makarnayı tavaya alıp 3 dakika sosuyla pişirin.\n3. Üzerine rendelenmiş kaşar peyniri ekleyip sıcak servis edin.'
+    },
+    {
+      id: 'r10',
+      title: 'Kahvaltılık Yumuşak Krep',
+      time: '15 dk',
+      image: 'https://www.themealdb.com/images/media/meals/58bkyo1593350017.jpg',
+      ingredients: ['un', 'süt', 'yumurta', 'tereyağı', 'şeker', 'tuz'],
+      steps: '1. Yumurta, süt, un ve bir tutam tuzu pürüzsüz olana kadar çırpın.\n2. Hafifçe yağlanmış tavaya bir kepçe döküp iki tarafını da kızartın.\n3. Bal, reçel veya peynir ile servis edin.'
+    }
+  ];
+
+  function loadRecipes() {
+    const v2 = localStorage.getItem('am_recipes_v2');
+    if (v2) return JSON.parse(v2);
+    const old = JSON.parse(localStorage.getItem('am_recipes') || '[]');
+    const customOld = old.filter(r => !['r1','r2','r3','r4','r5'].includes(r.id));
+    return [...customOld, ...DEFAULT_RECIPES];
+  }
+
+  let state = {
+    pantry: JSON.parse(localStorage.getItem('am_pantry') || '[]'),
+    history: JSON.parse(localStorage.getItem('am_history') || '[]'),
+    recipes: loadRecipes(),
+    settings: JSON.parse(localStorage.getItem('am_settings') || '{"halal":true,"allergen":true,"health":true}')
+  };
+
+  let pantryFilter = 'all';
+  let sortRecipesByMatch = false;
+  let html5QrCode = null;
+  let isScanning = false;
+  let isHandlingScan = false;
+  let lastScannedProduct = null;
+  let tempRecipePhoto = '';
+  let tempPantryPhoto = '';
+  let onlineCache = [];
+
+  function saveState() {
+    localStorage.setItem('am_pantry', JSON.stringify(state.pantry));
+    localStorage.setItem('am_history', JSON.stringify(state.history));
+    localStorage.setItem('am_recipes_v2', JSON.stringify(state.recipes));
+    localStorage.setItem('am_settings', JSON.stringify(state.settings));
+  }
+
+  function esc(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({
+      '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[m]));
+  }
+
+  function compressImage(file, maxW = 520) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.72));
+        };
+        img.onerror = reject;
+        img.src = e.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function switchTab(tab, btn) {
+    if (tab !== 'scan' && isScanning) stopScanner();
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-' + tab).classList.add('active');
+    document.querySelectorAll('.bottom-nav button').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    if (tab === 'pantry') renderPantry();
+    if (tab === 'recipes') renderRecipes();
+  }
+
+  async function startScanner() {
+    if (typeof Html5Qrcode === 'undefined') {
+      showStatus('Tarayıcı kütüphanesi yüklenemedi. İnternet bağlantını kontrol et.', 'danger');
+      return;
+    }
+    const readerEl = document.getElementById('reader');
+    readerEl.style.display = 'block';
+    document.getElementById('btnStartScan').classList.add('hidden');
+    document.getElementById('btnStopScan').classList.remove('hidden');
+    hideStatus();
+
+    try {
+      html5QrCode = new Html5Qrcode('reader', {
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+      });
+      isScanning = true;
+      isHandlingScan = false;
+      await html5QrCode.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 260, height: 150 } },
+        async (decodedText) => {
+          if (isHandlingScan) return;
+          isHandlingScan = true;
+          await stopScanner();
+          handleCode(decodedText);
+        }
+      );
+    } catch (err) {
+      isScanning = false;
+      readerEl.style.display = 'none';
+      document.getElementById('btnStartScan').classList.remove('hidden');
+      document.getElementById('btnStopScan').classList.add('hidden');
+      showStatus('Kamera açılamadı. Kamera izni verdiğinden emin ol veya "Fotoğraftan Tara"yı kullan.', 'warn');
+    }
+  }
+
+  async function stopScanner() {
+    if (html5QrCode && isScanning) {
+      try { await html5QrCode.stop(); } catch (e) {}
+      try { html5QrCode.clear(); } catch (e) {}
+    }
+    isScanning = false;
+    document.getElementById('reader').style.display = 'none';
+    document.getElementById('btnStartScan').classList.remove('hidden');
+    document.getElementById('btnStopScan').classList.add('hidden');
+  }
+
+  async function scanFromFile(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (isScanning) await stopScanner();
+    if (typeof Html5Qrcode === 'undefined') return;
+    showStatus('Fotoğraf taranıyor...', 'info');
+    try {
+      const scanner = new Html5Qrcode('reader');
+      const result = await scanner.scanFile(file, true);
+      scanner.clear();
+      handleCode(result);
+    } catch (e) {
+      showStatus('Bu fotoğrafta okunabilir bir QR veya barkod bulunamadı.', 'warn');
+    }
+    event.target.value = '';
+  }
+
+  function extractBarcode(raw) {
+    const clean = (raw || '').trim();
+    if (/^\d{8,14}$/.test(clean)) return clean;
+    const gs1 = clean.match(/(?:\/01\/|01)(\d{13,14})/);
+    if (gs1) return gs1[1].replace(/^0/, '');
+    const digits = clean.match(/\b(\d{8,13})\b/);
+    if (digits && !clean.startsWith('http')) return digits[1];
+    return null;
+  }
+
+  async function handleCode(rawText) {
+    const text = (rawText || '').trim();
+    if (!text) return;
+    document.getElementById('manualBarcode').value = text;
+
+    const barcode = extractBarcode(text);
+    if (!barcode) {
+      document.getElementById('scanResult').classList.remove('hidden');
+      const isUrl = /^https?:\/\//i.test(text);
+      document.getElementById('scanResult').innerHTML = `
+        <div class="card">
+          <span class="badge badge-info">QR Kod İçeriği</span>
+          <p style="word-break:break-all; margin:10px 0;">${esc(text)}</p>
+          ${isUrl ? `<a class="btn btn-primary" href="${esc(text)}" target="_blank" rel="noopener">🔗 Bağlantıyı Aç</a>` : ''}
+        </div>`;
+      hideStatus();
+      return;
+    }
+
+    showStatus(`🔍 Ürün aranıyor (${esc(barcode)})...`, 'info');
+    document.getElementById('scanResult').classList.add('hidden');
+
+    try {
+      const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json`);
+      const data = await res.json();
+
+      if (data.status !== 1 || !data.product) {
+        showStatus(`Bu barkod (${esc(barcode)}) veritabanında bulunamadı. Ürünü Mutfağım sekmesinden elle ekleyebilirsin.`, 'warn');
+        return;
+      }
+      hideStatus();
+      renderProductResult(barcode, data.product);
+    } catch (err) {
+      showStatus('İnternet bağlantısı veya sunucu hatası. Lütfen tekrar dene.', 'danger');
+    }
+  }
+
+  function renderProductResult(barcode, p) {
+    const name = p.product_name_tr || p.product_name || p.product_name_en || p.product_name_de || p.product_name_fr || 'İsimsiz Ürün';
+    const brand = p.brands || 'Marka belirtilmemiş';
+    const qty = p.quantity || '';
+    const img = p.image_front_url || p.image_front_small_url || p.image_url || '';
+    const ingText = p.ingredients_text_tr || p.ingredients_text || p.ingredients_text_en || p.ingredients_text_de || p.ingredients_text_fr || '';
+    const nut = p.nutriments || {};
+    const kcal = Math.round(nut['energy-kcal_100g'] || 0);
+    const sugar = nut.sugars_100g != null ? Number(nut.sugars_100g).toFixed(1) : '-';
+    const fat = nut.fat_100g != null ? Number(nut.fat_100g).toFixed(1) : '-';
+    const prot = nut.proteins_100g != null ? Number(nut.proteins_100g).toFixed(1) : '-';
+    const nutriGrade = (p.nutriscore_grade || '').toUpperCase();
+
+    const lowerIng = (ingText + ' ' + (p.allergens || '') + ' ' + (p.traces || '')).toLowerCase();
+    const warnings = [];
+
+    if (state.settings.halal) {
+      const suspectWords = [
+        { k: /(domuz|pork|porc|schwein|lard|speck|bacon)/i, label: 'Domuz türevi şüphesi' },
+        { k: /(jelatin|gelatin|gélatine|gelatine)/i, label: 'Jelatin (kaynağı kontrol edilmeli)' },
+        { k: /(alkol|alcohol|alcool|ethanol|wine|vin|wein|rum|liqueur)/i, label: 'Alkol / şarap içeriği' },
+        { k: /(e120|karmin|carmine|cochineal)/i, label: 'E120 Karmin (hayvansal boya)' },
+        { k: /\be471\b/i, label: 'E471 Emülgatör (kaynak kontrol edilmeli)' }
+      ];
+      suspectWords.forEach(w => {
+        if (w.k.test(lowerIng) || (p.additives_tags || []).some(a => w.k.test(a))) warnings.push(w.label);
+      });
+    }
+
+    const allergens = state.settings.allergen ? (p.allergens_tags || []).map(t => t.replace(/^[a-z]{2}:/, '')) : [];
+    const additives = (p.additives_tags || []).map(t => t.replace(/^en:/, '').toUpperCase());
+
+    lastScannedProduct = { barcode, name, brand, qty, img };
+    addToHistory(lastScannedProduct);
+
+    const html = `
+      <div class="card">
+        <div class="product-head">
+          ${img ? `<img src="${esc(img)}" alt="" onerror="this.style.display='none'" />` : `<div class="thumb-img" style="display:flex;align-items:center;justify-content:center;font-size:1.8rem;">📦</div>`}
+          <div style="flex:1;">
+            <div style="font-weight:700; font-size:1.05rem;">${esc(name)}</div>
+            <div class="muted">${esc(brand)} ${qty ? '• ' + esc(qty) : ''}</div>
+            <div style="margin-top:4px; display:flex; gap:6px; flex-wrap:wrap;">
+              <span class="badge badge-info">Barkod: ${esc(barcode)}</span>
+              ${nutriGrade && nutriGrade !== 'UNKNOWN' && nutriGrade !== 'NOT-APPLICABLE' ? `<span class="badge badge-ok">Nutri-Score: ${esc(nutriGrade)}</span>` : ''}
+            </div>
+          </div>
+        </div>
+
+        ${warnings.length ? `<div class="alert-box alert-danger"><b>⚠️ Hassas İçerik Uyarısı:</b> ${esc(warnings.join(', '))}</div>`
+          : (state.settings.halal && ingText ? `<div class="alert-box alert-ok">✅ İncelenen metinde domuz, alkol veya jelatin anahtar kelimesine rastlanmadı.</div>` : '')}
+
+        ${allergens.length ? `<div class="alert-box alert-warn"><b>🌾 Alerjenler:</b> ${esc(allergens.join(', '))}</div>` : ''}
+        ${state.settings.health && sugar !== '-' && Number(sugar) >= 15 ? `<div class="alert-box alert-warn"><b>🍬 Yüksek Şeker:</b> 100g içinde ${esc(sugar)}g şeker bulunuyor.</div>` : ''}
+
+        <div style="margin-top:12px;">
+          <b>📋 İçindekiler</b>
+          <p class="muted" style="margin:4px 0 0; line-height:1.45; color:#334155;">
+            ${ingText ? esc(ingText) : 'Bu ürün için veritabanında içindekiler metni henüz girilmemiş.'}
+          </p>
+        </div>
+
+        ${additives.length ? `
+          <div style="margin-top:10px;">
+            <b>🧪 Katkı Maddeleri (${additives.length})</b>
+            <div class="chips" style="margin-top:4px;">
+              ${additives.map(a => `<span class="badge badge-warn">${esc(a)}</span>`).join('')}
+            </div>
+          </div>` : ''}
+
+        <div style="margin-top:12px;">
+          <b>📊 Besin Değerleri (100g / 100ml)</b>
+          <div class="nutri-grid">
+            <div class="nutri-box"><b>${kcal}</b><span>kcal</span></div>
+            <div class="nutri-box"><b>${esc(fat)}g</b><span>Yağ</span></div>
+            <div class="nutri-box"><b>${esc(sugar)}g</b><span>Şeker</span></div>
+            <div class="nutri-box"><b>${esc(prot)}g</b><span>Protein</span></div>
+          </div>
+        </div>
+
+        <div style="margin-top:14px; border-top:1px solid var(--border); padding-top:12px;">
+          <label style="margin-top:0;">Son Kullanma Tarihi (İsteğe bağlı)</label>
+          <div class="row">
+            <input type="date" id="scannedExpiry" />
+            <button class="btn btn-primary btn-sm" style="white-space:nowrap;" onclick="addScannedToPantry()">+ Mutfağıma Ekle</button>
+          </div>
+        </div>
+      </div>`;
+
+    const resBox = document.getElementById('scanResult');
+    resBox.innerHTML = html;
+    resBox.classList.remove('hidden');
+  }
+
+  function addToHistory(item) {
+    state.history = [item, ...state.history.filter(h => h.barcode !== item.barcode)].slice(0, 15);
+    saveState();
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const el = document.getElementById('historyList');
+    if (!state.history.length) {
+      el.innerHTML = '<span class="muted">Henüz ürün taranmadı.</span>';
+      return;
+    }
+    el.innerHTML = state.history.map(h => `
+      <div class="list-item" onclick="handleCode('${esc(h.barcode)}')" style="cursor:pointer;">
+        <div class="row" style="flex:1;">
+          ${h.img ? `<img class="thumb-sm" src="${esc(h.img)}" onerror="this.style.display='none'" />` : `<div class="thumb-sm" style="display:flex;align-items:center;justify-content:center;">📦</div>`}
+          <div>
+            <div style="font-weight:600;">${esc(h.name)}</div>
+            <div class="muted">${esc(h.brand)} • ${esc(h.barcode)}</div>
+          </div>
+        </div>
+        <span style="color:var(--primary); font-weight:700;">Aç ›</span>
+      </div>`).join('');
+  }
+
+  function showStatus(msg, type) {
+    const el = document.getElementById('scanStatus');
+    el.className = 'card alert-' + (type === 'danger' ? 'danger' : type === 'warn' ? 'warn' : 'ok');
+    el.innerHTML = msg;
+    el.classList.remove('hidden');
+  }
+  function hideStatus() { document.getElementById('scanStatus').classList.add('hidden'); }
+
+  async function previewPantryPhoto(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    tempPantryPhoto = await compressImage(file, 260);
+    document.getElementById('pantryPhotoStatus').classList.remove('hidden');
+  }
+
+  function addScannedToPantry() {
+    if (!lastScannedProduct) return;
+    const expiry = document.getElementById('scannedExpiry').value;
+    state.pantry.unshift({
+      id: Date.now().toString(),
+      name: lastScannedProduct.name,
+      qty: lastScannedProduct.qty || '1 adet',
+      expiry,
+      img: lastScannedProduct.img || ''
+    });
+    saveState();
+    alert('✅ "' + lastScannedProduct.name + '" mutfağına eklendi!');
+  }
+
+  function addManualPantry() {
+    const name = document.getElementById('pantryName').value.trim();
+    const qty = document.getElementById('pantryQty').value.trim() || '1 adet';
+    const expiry = document.getElementById('pantryExpiry').value;
+    if (!name) return alert('Lütfen malzeme adını yaz.');
+    state.pantry.unshift({ id: Date.now().toString(), name, qty, expiry, img: tempPantryPhoto });
+    saveState();
+    tempPantryPhoto = '';
+    document.getElementById('pantryName').value = '';
+    document.getElementById('pantryQty').value = '';
+    document.getElementById('pantryExpiry').value = '';
+    document.getElementById('pantryPhotoInput').value = '';
+    document.getElementById('pantryPhotoStatus').classList.add('hidden');
+    renderPantry();
+  }
+
+  function deletePantry(id) {
+    state.pantry = state.pantry.filter(i => i.id !== id);
+    saveState();
+    renderPantry();
+  }
+
+  function setPantryFilter(f, btn) {
+    pantryFilter = f;
+    document.querySelectorAll('#pantryFilters .chip').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    renderPantry();
+  }
+
+  function daysUntil(dateStr) {
+    if (!dateStr) return null;
+    const today = new Date(); today.setHours(0,0,0,0);
+    const target = new Date(dateStr + 'T00:00:00');
+    return Math.ceil((target - today) / 86400000);
+  }
+
+  function renderPantry() {
+    const q = (document.getElementById('pantrySearch').value || '').toLowerCase();
+    let list = state.pantry.filter(i => i.name.toLowerCase().includes(q));
+    if (pantryFilter === 'soon') list = list.filter(i => { const d = daysUntil(i.expiry); return d !== null && d >= 0 && d <= 7; });
+    if (pantryFilter === 'expired') list = list.filter(i => { const d = daysUntil(i.expiry); return d !== null && d < 0; });
+
+    document.getElementById('pantryCount').textContent = state.pantry.length + ' ürün';
+    const el = document.getElementById('pantryList');
+    if (!list.length) {
+      el.innerHTML = '<div class="muted" style="padding:10px 0;">Gösterilecek ürün yok.</div>';
+      return;
+    }
+    el.innerHTML = list.map(i => {
+      const d = daysUntil(i.expiry);
+      let badge = '';
+      if (d !== null) {
+        if (d < 0) badge = `<span class="badge badge-danger">Tarihi geçti (${Math.abs(d)} gün)</span>`;
+        else if (d <= 7) badge = `<span class="badge badge-warn">SKT: ${d} gün kaldı</span>`;
+        else badge = `<span class="badge badge-ok">SKT: ${esc(i.expiry)}</span>`;
+      }
+      return `
+        <div class="list-item">
+          <div class="row" style="flex:1;">
+            ${i.img ? `<img class="thumb-sm" src="${esc(i.img)}" onerror="this.style.display='none'" />` : `<div class="thumb-sm" style="display:flex;align-items:center;justify-content:center;">🥫</div>`}
+            <div>
+              <div style="font-weight:600;">${esc(i.name)} <span class="muted">(${esc(i.qty)})</span></div>
+              <div style="margin-top:3px;">${badge}</div>
+            </div>
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="deletePantry('${esc(i.id)}')">Sil</button>
+        </div>`;
+    }).join('');
+  }
+
+  function toggleAddRecipe() {
+    document.getElementById('addRecipeBox').classList.toggle('hidden');
+  }
+
+  async function previewRecipePhoto(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    tempRecipePhoto = await compressImage(file, 520);
+    document.getElementById('recPhotoPreview').src = tempRecipePhoto;
+    document.getElementById('recPhotoPreviewWrap').classList.remove('hidden');
+  }
+
+  function saveNewRecipe() {
+    const title = document.getElementById('recTitle').value.trim();
+    const time = document.getElementById('recTime').value.trim() || '25 dk';
+    const ings = document.getElementById('recIngs').value.split(',').map(s => s.trim()).filter(Boolean);
+    const steps = document.getElementById('recSteps').value.trim();
+    if (!title || !ings.length) return alert('Tarif adı ve en az bir malzeme gir.');
+    state.recipes.unshift({
+      id: Date.now().toString(),
+      title,
+      time,
+      image: tempRecipePhoto || 'https://www.themealdb.com/images/media/meals/58oia61564916529.jpg',
+      ingredients: ings,
+      steps: steps || 'Afiyet olsun!'
+    });
+    saveState();
+    tempRecipePhoto = '';
+    document.getElementById('recTitle').value = '';
+    document.getElementById('recTime').value = '';
+    document.getElementById('recIngs').value = '';
+    document.getElementById('recSteps').value = '';
+    document.getElementById('recPhotoInput').value = '';
+    document.getElementById('recPhotoPreviewWrap').classList.add('hidden');
+    toggleAddRecipe();
+    renderRecipes();
+  }
+
+  function toggleMatchSort(btn) {
+    sortRecipesByMatch = !sortRecipesByMatch;
+    btn.classList.toggle('active', sortRecipesByMatch);
+    renderRecipes();
+  }
+
+  function renderRecipes() {
+    const q = (document.getElementById('recipeSearch').value || '').toLowerCase();
+    const pantryText = state.pantry.map(p => p.name.toLowerCase());
+
+    let enriched = state.recipes.map(r => {
+      const matched = r.ingredients.filter(ing =>
+        pantryText.some(p => p.includes(ing.toLowerCase()) || ing.toLowerCase().includes(p))
+      );
+      return { ...r, matchedCount: matched.length, matchedSet: new Set(matched) };
+    }).filter(r =>
+      r.title.toLowerCase().includes(q) ||
+      r.ingredients.some(i => i.toLowerCase().includes(q))
+    );
+
+    if (sortRecipesByMatch) {
+      enriched.sort((a, b) => (b.matchedCount / b.ingredients.length) - (a.matchedCount / a.ingredients.length));
+    }
+
+    const el = document.getElementById('recipeList');
+    if (!enriched.length) {
+      el.innerHTML = '<div class="card muted">Tarif bulunamadı.</div>';
+      return;
+    }
+
+    el.innerHTML = enriched.map(r => `
+      <div class="card recipe-card">
+        ${r.image ? `
+          <div class="recipe-img-wrap">
+            <img class="recipe-img" src="${esc(r.image)}" alt="${esc(r.title)}" loading="lazy" onerror="this.parentElement.style.display='none'" />
+            <span class="recipe-overlay-badge">${r.matchedCount}/${r.ingredients.length} malzeme var</span>
+            ${r.time ? `<span class="recipe-time-badge">⏱️ ${esc(r.time)}</span>` : ''}
+          </div>` : ''}
+        <div class="recipe-body">
+          <div class="row" style="justify-content:space-between;">
+            <h4 style="margin:0; font-size:1.05rem;">${esc(r.title)}</h4>
+          </div>
+          <div class="chips" style="margin-top:8px;">
+            ${r.ingredients.map(i => `
+              <span class="badge ${r.matchedSet.has(i) ? 'badge-ok' : 'badge-warn'}">
+                ${r.matchedSet.has(i) ? '✓ ' : ''}${esc(i)}
+              </span>`).join('')}
+          </div>
+          <p class="steps-text">${esc(r.steps)}</p>
+        </div>
+      </div>`).join('');
+  }
+
+  function searchOnlineRecipes() {
+    const q = document.getElementById('onlineRecipeQuery').value.trim();
+    if (q) searchOnlineByQuery(q);
+  }
+
+  async function searchOnlineByQuery(q) {
+    const box = document.getElementById('onlineRecipeResults');
+    box.innerHTML = '<div class="muted">🔍 Resimli tarifler getiriliyor...</div>';
+    try {
+      const res = await fetch(`https://www.themealdb.com/api/json/v1/1/search.php?s=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      renderOnlineMeals(data.meals || []);
+    } catch (e) {
+      box.innerHTML = '<div class="alert-box alert-warn">Tarifler yüklenemedi. İnternet bağlantını kontrol et.</div>';
+    }
+  }
+
+  async function fetchTurkishOnline() {
+    const box = document.getElementById('onlineRecipeResults');
+    box.innerHTML = '<div class="muted">🇹🇷 Türk mutfağı tarifleri getiriliyor...</div>';
+    try {
+      const res = await fetch('https://www.themealdb.com/api/json/v1/1/filter.php?a=Turkish');
+      const data = await res.json();
+      const list = (data.meals || []).slice(0, 6);
+      const detailed = await Promise.all(list.map(m =>
+        fetch(`https://www.themealdb.com/api/json/v1/1/lookup.php?i=${encodeURIComponent(m.idMeal)}`)
+          .then(r => r.json()).then(d => d.meals ? d.meals[0] : null)
+      ));
+      renderOnlineMeals(detailed.filter(Boolean));
+    } catch (e) {
+      box.innerHTML = '<div class="alert-box alert-warn">Tarifler yüklenemedi.</div>';
+    }
+  }
+
+  function renderOnlineMeals(meals) {
+    const box = document.getElementById('onlineRecipeResults');
+    if (!meals.length) {
+      box.innerHTML = '<div class="muted">Sonuç bulunamadı. İngilizce bir kelime deneyebilirsin (ör: soup, beef, rice).</div>';
+      return;
+    }
+    onlineCache = meals.slice(0, 8).map(m => {
+      const ings = [];
+      for (let i = 1; i <= 20; i++) {
+        const ing = (m['strIngredient' + i] || '').trim();
+        const meas = (m['strMeasure' + i] || '').trim();
+        if (ing) ings.push(meas ? `${ing} (${meas})` : ing);
+      }
+      return {
+        id: 'mdb_' + m.idMeal,
+        title: m.strMeal,
+        time: m.strArea || 'Dünya Mutfağı',
+        image: m.strMealThumb,
+        ingredients: ings,
+        steps: m.strInstructions || ''
+      };
+    });
+
+    box.innerHTML = onlineCache.map((m, idx) => `
+      <div class="list-item">
+        <div class="row" style="flex:1;">
+          <img class="thumb-img" src="${esc(m.image)}" alt="" />
+          <div>
+            <div style="font-weight:700;">${esc(m.title)}</div>
+            <div class="muted">${esc(m.time)} • ${m.ingredients.length} malzeme</div>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="saveOnlineMeal(${idx})">+ Kaydet</button>
+      </div>`).join('');
+  }
+
+  function saveOnlineMeal(idx) {
+    const m = onlineCache[idx];
+    if (!m) return;
+    if (state.recipes.some(r => r.id === m.id)) return alert('Bu tarif zaten kayıtlı!');
+    state.recipes.unshift(m);
+    saveState();
+    renderRecipes();
+    alert('✅ "' + m.title + '" tariflerine eklendi!');
+  }
+
+  function loadSettingsUI() {
+    document.getElementById('optHalal').checked = state.settings.halal;
+    document.getElementById('optAllergen').checked = state.settings.allergen;
+    document.getElementById('optHealth').checked = state.settings.health;
+  }
+
+  function saveSettings() {
+    state.settings = {
+      halal: document.getElementById('optHalal').checked,
+      allergen: document.getElementById('optAllergen').checked,
+      health: document.getElementById('optHealth').checked
+    };
+    saveState();
+  }
+
+  function clearAllData() {
+    if (!confirm('Tüm mutfak ürünlerin ve eklediğin tarifler silinecek. Emin misin?')) return;
+    localStorage.clear();
+    state = { pantry: [], history: [], recipes: DEFAULT_RECIPES, settings: { halal: true, allergen: true, health: true } };
+    loadSettingsUI();
+    renderHistory();
+    renderPantry();
+    renderRecipes();
+    alert('Veriler sıfırlandı.');
+  }
+
+  loadSettingsUI();
+  renderHistory();
+  renderPantry();
+  renderRecipes();
+</script>
+</body>
+</html>
